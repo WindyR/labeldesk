@@ -60,6 +60,9 @@ import {
   type Round,
   type Scope,
 } from "../round.ts";
+import FlowBar from "./FlowBar.vue";
+const flowEnabled = !!document.querySelector('meta[name="desk-flow"]');
+const flowBar = ref<InstanceType<typeof FlowBar>>();
 import Stage from "./Stage.vue";
 import Archive from "./Archive.vue";
 import AdviceBrief from "./AdviceBrief.vue";
@@ -71,7 +74,7 @@ const touch = ref(
   location.hash === "#touch" || matchMedia("(any-pointer: coarse)").matches,
 );
 const queueOpen = ref(false);
-const layoutKey = "cxr-v66-touch";
+const layoutKey = "cxr-v67-touch";
 try {
   const pref = localStorage.getItem(layoutKey);
   if (pref !== null && location.hash !== "#touch")
@@ -393,7 +396,7 @@ const phaseLabel = {
   complete: "审核完成",
 };
 const options = ref({ full: true, hide: false, skip: true });
-const optionKey = "cxr-v66-review";
+const optionKey = "cxr-v67-review";
 try {
   const values = JSON.parse(localStorage.getItem(optionKey) || "{}");
   for (const k of Object.keys(options.value) as (keyof typeof options.value)[])
@@ -1202,6 +1205,11 @@ async function openRounds() {
 }
 async function beginRound() {
   if (!proposal.value.rows.length || transition.value) return;
+  if (flowBar.value?.blocks(c.value.split)) {
+    roundError.value =
+      "请先在上方专项复核节点检查流程，已结束的范围需重新开启。";
+    return;
+  }
   transition.value = true;
   roundError.value = "";
   try {
@@ -1416,7 +1424,7 @@ window.addEventListener("keydown", (e) => {
     </button>
     <div class="brand row">
       <span class="logo"><ScanLine /></span>CXR <b>LabelDesk</b
-      ><small class="edition">6.6</small>
+      ><small class="edition">6.7</small>
     </div>
     <template v-if="p">
       <div class="switch row" v-if="!round">
@@ -1739,6 +1747,24 @@ window.addEventListener("keydown", (e) => {
       </template>
     </aside>
     <article class="workspace" :class="{ passWorkspace: round }">
+      <FlowBar
+        v-if="flowEnabled"
+        ref="flowBar"
+        :key="p.id"
+        :project="p"
+        :disabled="!!scratch || shield || editing || !!pending || !!saveError"
+        :round="round?.id"
+        :split="round ? f.split : c.split"
+        @scope="
+          (v) => {
+            c.split = v;
+            filters = true;
+            filter();
+          }
+        "
+        @passes="openRounds"
+        @models="panel('模型与任务')"
+      />
       <div class="mainTitle row">
         <h2 :title="f.name">{{ f.name }}</h2>
         <span class="badge passBadge" v-if="round">{{ round.kind }}复核</span

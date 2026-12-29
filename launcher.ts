@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { setTimeout as wait } from "node:timers/promises";
 import { existsSync } from "node:fs";
-const address = "http://127.0.0.1:4192";
+const address = "http://127.0.0.1:4195";
 if (!existsSync("node_modules/fastify") || !existsSync("dist/index.html"))
   throw Error("Missing application files. See README.md.");
 async function alive() {
@@ -10,7 +10,7 @@ async function alive() {
       signal: AbortSignal.timeout(1200),
       redirect: "error",
     });
-    return r.ok && ((await r.json()) as any).edition === "IR742-v6.6";
+    return r.ok && ((await r.json()) as any).edition === "IR742-v6.7";
   } catch {
     return false;
   }
@@ -30,7 +30,7 @@ async function open() {
         "-WindowStyle",
         "Hidden",
         "-Command",
-        "Start-Process -FilePath 'http://127.0.0.1:4192/#touch'",
+        "Start-Process -FilePath 'http://127.0.0.1:4195/#touch'",
       ],
       { windowsHide: true, stdio: "ignore" },
     );
@@ -52,7 +52,7 @@ else {
   for (let i = 0; i < 50; i++) {
     await wait(150);
     if (child.exitCode !== null)
-      throw Error("Server failed to start. Check ports 4182 and 4192.");
+      throw Error("Server failed to start. Check ports 4182 and 4195.");
     if (await alive()) {
       await open();
       break;

@@ -48,18 +48,22 @@ async function payload(req) {
   }
   return command.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
 }
+export function roundFile(pid) {
+  const root =
+    process.env.DESK_TEST === "1"
+      ? ".temp/qa-" + Number(process.env.DESK_PORT)
+      : existsSync("../ir742_desk_v66/review-data/rounds/" + pid + ".json")
+        ? "../ir742_desk_v66/review-data"
+        : "review-data";
+  return resolve(root, "rounds", pid + ".json");
+}
 export async function handleRounds(req, res, project, api) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   const send = (x) => res.end(JSON.stringify(x));
   try {
     const pid = z.uuid().parse(project);
-    const root = resolve(
-      process.env.DESK_TEST === "1"
-        ? ".temp/qa-" + Number(process.env.DESK_PORT)
-        : "review-data",
-      "rounds",
-    );
-    const file = resolve(root, pid + ".json");
+    const file = roundFile(pid),
+      root = resolve(file, "..");
     const read = () =>
       existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
     const get = async (suffix) => {

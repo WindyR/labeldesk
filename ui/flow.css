@@ -1,0 +1,239 @@
+.pipeline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: white;
+  border-bottom: 1px solid #dce5f1;
+  flex: none;
+  container-type: inline-size;
+}
+.laneStep,
+.laneScope {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 46px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.laneScope {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 0;
+}
+.laneScope select {
+  height: 44px;
+  font-weight: 600;
+  color: #2451aa;
+  background: #f3f7ff;
+  border-color: #d5e1f8;
+  max-width: 93px;
+  padding: 0 5px;
+  font-size: 14px;
+}
+.laneScope > svg {
+  display: none;
+}
+.laneStep small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.laneIcon {
+  font-size: 12px;
+  height: 22px;
+  width: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #edf1f6;
+  color: #63728b;
+  flex: none;
+}
+.laneStep.done {
+  color: #04765a;
+}
+.done .laneIcon {
+  color: white;
+  background: #0b946e;
+}
+.laneStep.active {
+  color: #293e60;
+  background: #edf1f6;
+  border-color: #c8d4e4;
+}
+.active .laneIcon {
+  background: #dde3ed;
+  color: #43536f;
+}
+.spinning {
+  animation: rotateFlow 1.3s linear infinite;
+}
+@keyframes rotateFlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinning {
+    animation: none;
+  }
+}
+.laneStep.waiting {
+  color: #985009;
+  background: #fff6e7;
+  border-color: #ffe2ae;
+}
+.waiting .laneIcon {
+  color: #b45d00;
+  background: #ffebc3;
+}
+.laneStep.error,
+.flowWarning {
+  color: #ad3524;
+  background: #fff1ed;
+}
+.error .laneIcon {
+  background: #ffe3dc;
+  color: #b93520;
+}
+.laneStep .lucide {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+}
+@container (max-width:720px) {
+  .laneStep {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .laneIcon {
+    height: 18px;
+    width: 18px;
+  }
+  .laneScope select {
+    max-width: 62px;
+    font-size: 12px;
+  }
+  .laneStep small {
+    font-size: 10px;
+  }
+}
+@container (max-width:608px) {
+  .laneStep {
+    flex-direction: column;
+    font-size: 11px;
+  }
+  .laneStep small {
+    display: none;
+  }
+  .laneScope select {
+    max-width: 55px;
+    padding: 0;
+  }
+}
+@container (min-width:1000px) {
+  .laneStep {
+    font-size: 16px;
+    gap: 9px;
+    height: 52px;
+  }
+  .laneStep small {
+    font-size: 13px;
+  }
+  .laneIcon {
+    width: 26px;
+    height: 26px;
+  }
+}
+.flowDialog {
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: white;
+  color: #192d47;
+  max-height: 94dvh;
+  width: min(580px, 94vw);
+  box-shadow: 0 20px 70px #112a5440;
+  overflow: auto;
+  margin: auto;
+}
+.flowDialog::backdrop {
+  background: #081a3866;
+}
+.flowHeading,
+.passStatus {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.flowHeading {
+  background: white;
+  border-bottom: 1px solid #dce4ef;
+  padding: 10px 19px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.flowHeading > strong {
+  font-size: 19px;
+}
+.flowHeading > span,
+.flowBody small {
+  color: #526988;
+}
+.flowDialog button,
+.flowDialog select,
+.flowDialog input {
+  min-height: 44px;
+  font-size: 15px;
+}
+.flowDialog button.icon {
+  min-width: 44px;
+}
+.flowBody {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 20px 22px;
+}
+.flowBody p,
+.flowBody h3 {
+  line-height: 1.6;
+  margin: 0;
+}
+.flowBody p {
+  font-size: 15px;
+}
+.flowBody button.primary {
+  height: 50px;
+  font-weight: 650;
+}
+.flowBody summary {
+  cursor: pointer;
+  padding: 9px 0;
+}
+.passStatus,
+.flowWarning {
+  padding: 12px;
+  border: 1px solid #dae5f5;
+  border-radius: 10px;
+}
+.passStatus b {
+  color: #08785d;
+}
+.flowBody details button {
+  width: 100%;
+  margin-top: 5px;
+}

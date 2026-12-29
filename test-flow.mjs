@@ -1,3 +1,5 @@
+import {mkdirSync} from "node:fs";
+mkdirSync(".temp",{recursive:true});
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -26,8 +28,9 @@ async function waitFor(p, url) {
 const script = ".temp/flow-" + port + ".mjs";
 const code = readFileSync("frontend.mjs", "utf8")
   .replace("./round-store.mjs","../round-store.mjs")
+  .replace("./flow-server.ts","../flow-server.ts")
   .replaceAll("4182", String(port))
-  .replaceAll("4192", String(port + 1))
+  .replaceAll("4195", String(port + 1))
   .replace(
     "if (!(await version())) {",
     'if (!(await version())) { throw Error("QA backend unavailable");',

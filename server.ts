@@ -24,7 +24,7 @@ import { infer, request } from "./model.ts";
 
 const port = Number(process.env.DESK_PORT || 4182);
 const sourceFiles =
-  process.env.DESK_TEST === "1"
+  process.env.DESK_TEST === "1" || process.env.DESK_STANDALONE === "1"
     ? new Map<string, string>()
     : (await import("./source.mjs")).lookup;
 const host = "127.0.0.1:" + port;

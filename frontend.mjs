@@ -1,10 +1,11 @@
+import { handleFlow } from "./flow-server.ts";
 import { handleRounds } from "./round-store.mjs";
 import { createServer, request } from "node:http";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
-const host = "127.0.0.1:4192";
+const host = "127.0.0.1:4195";
 const api = "127.0.0.1:4182";
 const version = async () => {
   try {
@@ -21,10 +22,16 @@ let child;
 if (!(await version())) {
   if (process.argv.includes("--existing-only"))
     throw Error("Existing IR742 backend unavailable");
-  const cwd = resolve("../ir742_desk_v3");
+  const shared = existsSync("../ir742_desk_v3/server.ts");
+  const cwd = shared ? resolve("../ir742_desk_v3") : process.cwd();
   child = spawn(process.execPath, ["server.ts"], {
     cwd,
-    env: { ...process.env, DESK_PORT: "4182", DESK_TEST: "0" },
+    env: {
+      ...process.env,
+      DESK_PORT: "4182",
+      DESK_TEST: "0",
+      DESK_STANDALONE: shared ? "0" : "1",
+    },
     windowsHide: true,
     stdio: "inherit",
   });
@@ -65,11 +72,13 @@ const server = createServer((req, res) => {
     (req.method === "POST" && req.headers["x-desk"] !== "1")
   )
     return reject(403);
+  const flow = /^\/api\/flow\/([a-f0-9-]{36})$/.exec(path);
+  if (flow) return void handleFlow(req, res, flow[1], api);
   const rounds = /^\/api\/rounds\/([a-f0-9-]{36})$/.exec(path);
   if (rounds) return void handleRounds(req, res, rounds[1], api);
   if (req.method === "GET" && path === "/edition") {
     res.setHeader("Content-Type", "application/json");
-    return res.end('{"edition":"IR742-v6.6"}');
+    return res.end('{"edition":"IR742-v6.7"}');
   }
   if (req.method === "GET" && assets.has(path)) {
     try {
@@ -82,6 +91,13 @@ const server = createServer((req, res) => {
             ? "text/css"
             : "text/html; charset=utf-8",
       );
+      if (file === "index.html")
+        return res.end(
+          readFileSync("dist/index.html", "utf8").replace(
+            "<head>",
+            '<head><meta name="desk-flow" content="1">',
+          ),
+        );
       return res.end(readFileSync("dist/" + file));
     } catch {
       return reject(404);
@@ -128,8 +144,8 @@ server.on("error", (e) => {
   child?.kill();
   throw e;
 });
-server.listen(4192, "127.0.0.1", () =>
-  console.log("LabelDesk V6.6 http://" + host),
+server.listen(4195, "127.0.0.1", () =>
+  console.log("LabelDesk V6.7 http://" + host),
 );
 for (const sig of ["SIGINT", "SIGTERM"])
   process.once(sig, () => {
