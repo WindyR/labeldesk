@@ -12,9 +12,11 @@ import { z } from "zod";
 import { done, type Project } from "./core.ts";
 import { summary, type Round } from "./round.ts";
 import { roundFile } from "./round-store.mjs";
-import { members, mismatch, type Batch, type Ledger } from "./flow.ts";
+import { stepRequest, auditOne } from "./flow-ai.ts";
+import { members, isStale, type Batch, type Ledger } from "./flow.ts";
 
 export const command = z.discriminatedUnion("op", [
+  stepRequest,
   z.object({
     op: z.literal("close"),
     scope: z.string().max(30),
@@ -70,6 +72,12 @@ function writeRuns(dir: string, runs: Batch[]) {
   const tmp = resolve(dir, randomUUID() + ".tmp");
   writeFileSync(tmp, JSON.stringify(runs), { flag: "wx", flush: true });
   renameSync(tmp, resolve(dir, "runs.json"));
+}
+export function canStartRound(pid: string, scopes: string[]) {
+  return (
+    !locks.has(pid) &&
+    !readRuns(directory(pid)).some((b) => !b.closed && scopes.includes(b.scope))
+  );
 }
 async function payload(req: IncomingMessage) {
   if (req.headers["content-type"] !== "application/json")
@@ -143,6 +151,31 @@ export async function handleFlow(
       const batch = state.runs.find((r) => r.id === cmd.id && !r.closed);
       if (!batch || batch.sequence !== cmd.sequence)
         fail("流程版本已变化，请刷新后重试");
+      if (cmd.op === "audit") {
+        if (isStale(batch, p.frames, state.passes))
+          fail("标注或专项清单有变化，需重新结束专项复核");
+        try {
+          await auditOne(cmd, batch, p, api);
+        } catch (e) {
+          fail(
+            e instanceof Error && /^[\u4e00-\u9fa5]/.test(e.message)
+              ? e.message
+              : "请核对模型配置",
+            400,
+          );
+        }
+        batch.sequence++;
+        save();
+        res.end(
+          JSON.stringify({
+            id: batch.id,
+            sequence: batch.sequence,
+            config: batch.config,
+            audit: batch.rows.find((r) => r.i === cmd.i)!.audit,
+          }),
+        );
+        return;
+      }
       if (cmd.op === "reopen") {
         batch.closed = new Date().toISOString();
         batch.sequence++;

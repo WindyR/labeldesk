@@ -74,7 +74,7 @@ const touch = ref(
   location.hash === "#touch" || matchMedia("(any-pointer: coarse)").matches,
 );
 const queueOpen = ref(false);
-const layoutKey = "cxr-v67-touch";
+const layoutKey = "cxr-v68-touch";
 try {
   const pref = localStorage.getItem(layoutKey);
   if (pref !== null && location.hash !== "#touch")
@@ -396,7 +396,7 @@ const phaseLabel = {
   complete: "审核完成",
 };
 const options = ref({ full: true, hide: false, skip: true });
-const optionKey = "cxr-v67-review";
+const optionKey = "cxr-v68-review";
 try {
   const values = JSON.parse(localStorage.getItem(optionKey) || "{}");
   for (const k of Object.keys(options.value) as (keyof typeof options.value)[])
@@ -1424,7 +1424,7 @@ window.addEventListener("keydown", (e) => {
     </button>
     <div class="brand row">
       <span class="logo"><ScanLine /></span>CXR <b>LabelDesk</b
-      ><small class="edition">6.7</small>
+      ><small class="edition">6.8</small>
     </div>
     <template v-if="p">
       <div class="switch row" v-if="!round">
@@ -1762,7 +1762,13 @@ window.addEventListener("keydown", (e) => {
             filter();
           }
         "
-        @passes="openRounds"
+        @passes="
+          (v) => {
+            c.split = v;
+            filters = true;
+            openRounds();
+          }
+        "
         @models="panel('模型与任务')"
       />
       <div class="mainTitle row">

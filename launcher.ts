@@ -10,7 +10,7 @@ async function alive() {
       signal: AbortSignal.timeout(1200),
       redirect: "error",
     });
-    return r.ok && ((await r.json()) as any).edition === "IR742-v6.7";
+    return r.ok && ((await r.json()) as any).edition === "IR742-v6.8";
   } catch {
     return false;
   }

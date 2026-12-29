@@ -68,6 +68,42 @@ export async function infer(
       scale +
       '。risk 表示人工复核优先程度 high / medium / low。reason 用中文写具体视觉依据和不确定性。禁止捏造。格式示例：{"objects":[{"c":"类别","bb":[0,0,1,1],"reason":"依据","risk":"medium"}],"issues":[{"index":0,"reason":"疑点","risk":"high"}]}',
   ].join("\n");
+  const parsed = output.parse(
+    await visionJSON(url, cfg.model, cfg.key, instructions, images, signal),
+  );
+  for (const obj of parsed.objects) {
+    if (cfg.scale !== "pixel") {
+      const base = cfg.scale === "unit" ? 1 : 1000;
+      obj.bb = obj.bb.map((v, i) => (v / base) * (i % 2 ? f.h : f.w)) as Rect;
+    }
+    if (!validRect(obj.bb, f.w, f.h) || !p.classes.includes(obj.c))
+      throw Error("模型坐标越界或类别超出定义，未写入");
+  }
+  if (
+    parsed.issues.some(
+      (x) => x.index > (cfg.mode === "detect" ? 0 : f.state.items.length),
+    )
+  )
+    throw Error("模型引用不存在的框");
+  return {
+    ...parsed,
+    mode: cfg.mode,
+    model: cfg.model,
+    provider: url.origin,
+    scale: cfg.scale,
+    prompt: cfg.rules,
+    at: new Date().toISOString(),
+  };
+}
+
+export async function visionJSON(
+  url: URL,
+  model: string,
+  key: string,
+  instructions: string,
+  images: string[],
+  signal: AbortSignal,
+): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(url, {
@@ -76,10 +112,10 @@ export async function infer(
       signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
       headers: {
         "content-type": "application/json",
-        ...(cfg.key ? { Authorization: "Bearer " + cfg.key } : {}),
+        ...(key ? { Authorization: "Bearer " + key } : {}),
       },
       body: JSON.stringify({
-        model: cfg.model,
+        model,
         messages: [
           {
             role: "user",
@@ -107,42 +143,17 @@ export async function infer(
     raw += decoder.decode(chunk, { stream: true });
     if (raw.length > 2000000) throw Error("模型返回过大");
   }
-  let parsed;
+
   try {
     const content = JSON.parse(raw + decoder.decode()).choices[0].message
       .content;
-    parsed = output.parse(
-      JSON.parse(
-        content
-          .trim()
-          .replace(/^\x60{3}(?:json)?\s*/i, "")
-          .replace(/\s*\x60{3}$/, ""),
-      ),
+    return JSON.parse(
+      content
+        .trim()
+        .replace(/^\x60{3}(?:json)?\s*/i, "")
+        .replace(/\s*\x60{3}$/, ""),
     );
   } catch {
     throw Error("模型未返回约定的 JSON 对象或字段，未写入");
   }
-  for (const obj of parsed.objects) {
-    if (cfg.scale !== "pixel") {
-      const base = cfg.scale === "unit" ? 1 : 1000;
-      obj.bb = obj.bb.map((v, i) => (v / base) * (i % 2 ? f.h : f.w)) as Rect;
-    }
-    if (!validRect(obj.bb, f.w, f.h) || !p.classes.includes(obj.c))
-      throw Error("模型坐标越界或类别超出定义，未写入");
-  }
-  if (
-    parsed.issues.some(
-      (x) => x.index > (cfg.mode === "detect" ? 0 : f.state.items.length),
-    )
-  )
-    throw Error("模型引用不存在的框");
-  return {
-    ...parsed,
-    mode: cfg.mode,
-    model: cfg.model,
-    provider: url.origin,
-    scale: cfg.scale,
-    prompt: cfg.rules,
-    at: new Date().toISOString(),
-  };
 }

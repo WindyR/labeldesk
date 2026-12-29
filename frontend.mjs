@@ -1,4 +1,4 @@
-import { handleFlow } from "./flow-server.ts";
+import { handleFlow, canStartRound } from "./flow-server.ts";
 import { handleRounds } from "./round-store.mjs";
 import { createServer, request } from "node:http";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -75,10 +75,10 @@ const server = createServer((req, res) => {
   const flow = /^\/api\/flow\/([a-f0-9-]{36})$/.exec(path);
   if (flow) return void handleFlow(req, res, flow[1], api);
   const rounds = /^\/api\/rounds\/([a-f0-9-]{36})$/.exec(path);
-  if (rounds) return void handleRounds(req, res, rounds[1], api);
+  if (rounds) return void handleRounds(req, res, rounds[1], api, canStartRound);
   if (req.method === "GET" && path === "/edition") {
     res.setHeader("Content-Type", "application/json");
-    return res.end('{"edition":"IR742-v6.7"}');
+    return res.end('{"edition":"IR742-v6.8"}');
   }
   if (req.method === "GET" && assets.has(path)) {
     try {
@@ -145,7 +145,7 @@ server.on("error", (e) => {
   throw e;
 });
 server.listen(4195, "127.0.0.1", () =>
-  console.log("LabelDesk V6.7 http://" + host),
+  console.log("LabelDesk V6.8 http://" + host),
 );
 for (const sig of ["SIGINT", "SIGTERM"])
   process.once(sig, () => {

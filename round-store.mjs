@@ -57,7 +57,7 @@ export function roundFile(pid) {
         : "review-data";
   return resolve(root, "rounds", pid + ".json");
 }
-export async function handleRounds(req, res, project, api) {
+export async function handleRounds(req, res, project, api, canStartRound) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   const send = (x) => res.end(JSON.stringify(x));
   try {
@@ -94,6 +94,13 @@ export async function handleRounds(req, res, project, api) {
           conflict();
         used.add(r.i);
       }
+      if (
+        !canStartRound(
+          pid,
+          cmd.rows.map((r) => p.frames[r.i].split),
+        )
+      )
+        fail(409, "请先在流程栏重新开启相应的专项复核");
       created = {
         id: randomUUID(),
         version: 0,

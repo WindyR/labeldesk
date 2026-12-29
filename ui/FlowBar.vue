@@ -13,7 +13,8 @@ import {
 } from "@lucide/vue";
 import { api, download } from "./io.ts";
 import { type Project, done } from "../core.ts";
-import { members, mismatch, timeline, type Ledger } from "../flow.ts";
+import { members, isStale, timeline, type Ledger } from "../flow.ts";
+import FlowAudit from "./FlowAudit.vue";
 import "./flow.css";
 const props = defineProps<{
   project: Project & { id: string };
@@ -21,7 +22,11 @@ const props = defineProps<{
   round?: string;
   disabled: boolean;
 }>();
-const emit = defineEmits<{ scope: [value: string]; passes: []; models: [] }>();
+const emit = defineEmits<{
+  scope: [value: string];
+  passes: [scope: string];
+  models: [];
+}>();
 const splits = computed(() => [
   ...new Set(props.project.frames.map((f) => f.split)),
 ]);
@@ -44,21 +49,22 @@ const passes = computed(() =>
   ledger.value.passes.filter((r) => r.scope === scope.value),
 );
 const ids = computed(() => members(props.project.frames, scope.value));
-const archived = computed(() =>
-  ids.value.some((i) => props.project.frames[i].archive),
-);
+const archived = computed(() => props.project.frames.some((f) => f.archive));
 const stale = computed(
-  () => !!batch.value && mismatch(batch.value, props.project.frames),
+  () =>
+    !!batch.value && isStale(batch.value, props.project.frames, passes.value),
 );
-const steps = computed(() =>
-  timeline(
+const steps = computed(() => {
+  const list = timeline(
     props.project.frames,
     scope.value,
     batch.value,
     passes.value,
     !!props.round,
-  ),
-);
+  );
+  if (busy.value && tab.value === 3) list[3].flag = "active";
+  return list;
+});
 const ready = computed(
   () =>
     steps.value[1].flag === "done" &&
@@ -142,7 +148,7 @@ async function reopen() {
 }
 function showPasses() {
   close();
-  emit("passes");
+  emit("passes", scope.value);
 }
 function models() {
   close();
@@ -185,7 +191,7 @@ defineExpose({ blocks, refresh });
         ><CircleAlert v-if="failure || s.flag === 'error'" /><Check
           v-else-if="s.flag === 'done'"
         /><LoaderCircle
-          v-else-if="s.flag === 'active' && (!batch || k !== 3)"
+          v-else-if="s.flag === 'active'"
           class="spinning"
         /><Clock3 v-else-if="s.flag === 'waiting'" /><span v-else>{{
           k + 1
@@ -198,6 +204,7 @@ defineExpose({ blocks, refresh });
     </button>
   </div>
   <dialog
+    @close="tab = 0"
     ref="dialog"
     class="flowDialog"
     @keydown.stop
@@ -205,8 +212,8 @@ defineExpose({ blocks, refresh });
     @click.self="close"
   >
     <div class="flowHeading">
-      <strong>{{ steps[tab].label }}</strong
-      ><span>{{ scopeName }} · {{ ids.length }} 组</span
+      <strong>{{ steps[tab].label }}</strong><span
+        >{{ scopeName }} · {{ ids.length }} 组</span
       ><span class="grow"></span
       ><button
         class="icon"
@@ -250,8 +257,8 @@ defineExpose({ blocks, refresh });
           只需复核易混淆的类别。结束本阶段前，请完成该范围内已开始的轮次。
         </p>
         <div v-for="r in passes" :key="r.id" class="passStatus">
-          <strong>{{ r.name }}</strong
-          ><span class="grow"></span>{{ r.checked }} / {{ r.total }} 组
+          <strong>{{ r.name }}</strong><span class="grow"></span
+          >{{ r.checked }} / {{ r.total }} 组
           <b>{{ r.open ? "进行中" : "已完成" }}</b>
         </div>
         <p v-if="!passes.length">尚无专项轮次，可以直接结束本阶段。</p>
@@ -294,15 +301,32 @@ defineExpose({ blocks, refresh });
           </button>
         </details>
       </template>
-      <template v-else
-        ><p>
-          {{
-            tab === 3
-              ? "AI 全面复核将在 V6.8 开放。当前不会调用模型。"
-              : "人工终审与最终版本将在 V6.9 开放。"
-          }}
-        </p></template
-      >
+      <template v-else-if="tab === 3">
+        <p v-if="!batch">请先在“专项复核”中结束本阶段并保存快照。</p>
+        <p v-else-if="stale" class="flowWarning">
+          标注或专项清单有变化。请重新开启专项复核。
+        </p>
+        <p v-else-if="round">请先退出专项复核。</p>
+        <FlowAudit
+          v-else
+          :key="batch.id"
+          :batch="batch"
+          :project="project"
+          :private-only="archived"
+          @saved="
+            (i, v) => {
+              if (batch) {
+                batch.sequence = v.sequence;
+                batch.config = v.config;
+                batch.rows.find((r) => r.i === i)!.audit = v.audit;
+              }
+            }
+          "
+          @busy="busy = $event"
+          @next="tab = 4"
+        />
+      </template>
+      <template v-else><p>人工终审及版本归档将在 V6.9 开放。</p></template>
     </div>
   </dialog>
 </template>

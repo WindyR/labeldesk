@@ -1,5 +1,10 @@
-import { done, type Frame, type Decision } from "./core.ts";
-export type FrozenRow = { i: number; rev: number; items: Decision[] };
+import { done, type AI, type Rect, type Frame, type Decision } from "./core.ts";
+export type FrozenRow = {
+  i: number;
+  rev: number;
+  items: Decision[];
+  audit?: AuditResult;
+};
 export type Batch = {
   id: string;
   scope: string;
@@ -8,6 +13,7 @@ export type Batch = {
   roundIds: string[];
   sequence: number;
   closed?: string;
+  config?: ModelSpec;
 };
 export type PassInfo = {
   id: string;
@@ -30,6 +36,14 @@ export function mismatch(b: Batch, frames: Frame[]) {
     b.rows.some((row, n) => ids[n] !== row.i || frames[row.i]?.rev !== row.rev)
   );
 }
+export function isStale(b: Batch, frames: Frame[], passes: PassInfo[]) {
+  const current = passes.filter((r) => r.scope === b.scope);
+  return (
+    mismatch(b, frames) ||
+    current.length !== b.roundIds.length ||
+    current.some((p) => p.open || !b.roundIds.includes(p.id))
+  );
+}
 export function timeline(
   frames: Frame[],
   scope: string,
@@ -45,7 +59,7 @@ export function timeline(
   const reviewed = list.filter(done).length,
     ok = reviewed === n && !!n;
   const wasImported = list.some((f) => f.original.length || f.archive);
-  const fresh = b && !mismatch(b, frames);
+  const fresh = b && !isStale(b, frames, passes);
   const open = passes.some((p) => p.open);
   const pending = "pending";
   const steps: Step[] = [
@@ -90,5 +104,59 @@ export function timeline(
     { label: "人工终审", note: "未开始", flag: pending },
     { label: "完成", note: "未归档", flag: pending },
   ];
+  if (b && fresh) {
+    const m = metrics(b);
+    steps[3] = {
+      label: "AI 复核",
+      note: m.failed ? m.failed + " 失败" : m.ok + "/" + m.total,
+      flag: m.left === 0 ? "done" : m.failed ? "error" : "waiting",
+    };
+    if (!m.left)
+      steps[4] = {
+        label: "人工终审",
+        note: m.issues + " 条疑问",
+        flag: "waiting",
+      };
+  }
   return steps;
+}
+export type Concern = {
+  type: "类别" | "漏标" | "误标" | "框位" | "重复" | "一致性" | "其他";
+  index: number;
+  risk: "high" | "medium" | "low";
+  reason: string;
+  action: "check" | "change" | "remove" | "add";
+  c?: string;
+  bb?: Rect;
+};
+export type ModelSpec = {
+  url: string;
+  model: string;
+  rules: string;
+  scale: "unit" | "pixel" | "1000";
+};
+export type AuditResult = {
+  blind?: AI;
+  concerns?: Concern[];
+  stamp?: string;
+  error?: string;
+};
+export function metrics(b: Batch) {
+  const ok = b.rows.filter((r) => r.audit?.concerns);
+  const failed = b.rows.filter((r) => r.audit?.error);
+  const questions = ok.filter((r) => r.audit!.concerns!.length);
+  const left = b.rows.length - ok.length;
+  return {
+    ok: ok.length,
+    failed: failed.length,
+    flagged: questions.length,
+    clear: ok.length - questions.length,
+    total: b.rows.length,
+    left,
+    issues: questions.reduce((n, r) => n + r.audit!.concerns!.length, 0),
+    calls: b.rows.reduce(
+      (n, r) => n + (r.audit?.concerns ? 0 : r.audit?.blind ? 1 : 2),
+      0,
+    ),
+  };
 }
