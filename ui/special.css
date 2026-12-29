@@ -1,0 +1,237 @@
+/* The normal queue retains its filters. A pass uses the same rail and fixed footer. */
+.openPass,
+.passNext,
+.exitPass,
+.passBadge {
+  color: #164cbf;
+  background: #eef4ff;
+  border: 1px solid #c1d4ff;
+  font-weight: 650;
+}
+.queue .openPass,
+.passNext {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 35px;
+  gap: 8px;
+}
+.touch .queue .openPass,
+.touch .passNext,
+.touch .passPanel button.plain {
+  min-height: 44px;
+  font-size: 15px;
+}
+.queue .slimMeter {
+  padding: 13px 14px;
+}
+.slimMeter progress,
+.slimMeter .mini {
+  display: none;
+}
+.passPanel {
+  display: grid;
+  gap: 7px;
+  flex: none;
+  padding: 10px 14px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.passPanel h3 {
+  font-size: 19px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #1755cb;
+}
+.passPanel .passMeter {
+  font-size: 13px;
+  margin-top: 6px;
+  gap: 3px;
+}
+.passPanel progress {
+  margin: 0 0 5px;
+  height: 7px;
+}
+.passPanel .mini {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.passPanel .plain {
+  padding: 0 3px;
+  color: #1755cb;
+}
+.passStats {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 5px;
+}
+.passStats span {
+  display: flex;
+  justify-content: space-between;
+  color: #536783;
+  font-size: 14px;
+}
+.passStats b {
+  color: #263d5d;
+}
+.passStats span:first-child b,
+.passCurrent .green {
+  color: #00775c;
+}
+.passPanel small {
+  text-align: center;
+  color: #566d8e;
+}
+.passCurrent {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+}
+.passCurrent b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.passCurrent > span:first-child {
+  color: #556d8e;
+}
+.passCurrent .green {
+  font-size: 0.9em;
+}
+.touch .passCurrent {
+  min-height: var(--tap);
+  font-size: clamp(17px, 2vh, 26px);
+}
+.passCurrent .verdict {
+  flex: none;
+}
+.passFinish .phaseHint {
+  color: #425d80;
+}
+.passFinish .flowButtons button {
+  font-weight: 600;
+}
+.passFinish .nextImage {
+  color: #1c4fbd;
+  border-color: #b3caff;
+  background: #f0f5ff;
+}
+.roundForm,
+.passHistory,
+.passPast,
+.scopeOptions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.roundForm {
+  gap: 15px;
+}
+.passHistory {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #dae4f2;
+}
+.passPast {
+  max-height: 180px;
+  overflow: auto;
+}
+.passPast button,
+.scopeOptions button {
+  display: flex;
+  text-align: left;
+  justify-content: space-between;
+  height: auto;
+  padding: 12px;
+  min-height: 60px;
+  gap: 10px;
+  white-space: normal;
+}
+.passPast button b,
+.scopeOptions strong {
+  flex: none;
+  font-size: 14px;
+  color: #1b53c9;
+}
+.scopeOptions button[aria-pressed="true"],
+.chooseKinds button[aria-pressed="true"] {
+  background: #edf4ff;
+  color: #164cc5;
+  border-color: #3167ed;
+  box-shadow: inset 0 0 0 1px #3167ed;
+}
+.roundForm small,
+.roundForm p {
+  font-size: 13px;
+  color: #566a86;
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 0;
+}
+.roundForm button small {
+  display: block;
+  margin-top: 3px;
+}
+.roundForm .chooseKinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+}
+.roundForm .chooseKinds button {
+  height: auto;
+  min-height: 42px;
+  white-space: normal;
+  padding: 7px;
+}
+.touch .roundForm .chooseKinds button,
+.roundForm button.startPass {
+  min-height: 50px;
+  font-size: 17px;
+}
+.touch .scopeOptions button,
+.touch .scopeOptions strong {
+  font-size: 16px;
+}
+.touch .roundForm small,
+.touch .roundForm p {
+  font-size: 14px;
+}
+.roundForm .startPass {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 5px 0 5px white;
+}
+.roundWarn,
+.roundForm .roundWarn {
+  color: #b33521;
+  white-space: normal;
+  line-height: 1.4;
+}
+.touch .top .exitPass {
+  min-height: 44px;
+}
+.touch .passPanel + .list .sample {
+  min-height: 58px;
+}
+@media (max-height: 740px) {
+  .roundForm {
+    gap: 10px;
+  }
+  .scopeOptions button {
+    padding-block: 8px;
+  }
+  .passPast {
+    max-height: 90px;
+  }
+}
+@media (min-width: 1350px) and (min-height: 850px) {
+  .touch .queue .openPass,
+  .touch .passNext,
+  .touch .passPanel button.plain {
+    min-height: var(--tap);
+    font-size: clamp(16px, 1.65vh, 22px);
+  }
+  .touch .passStats span,
+  .touch .passPanel .passMeter {
+    font-size: clamp(14px, 1.55vh, 19px);
+  }
+}
