@@ -78,3 +78,44 @@ test("本机范围、错误索引、越界、缺失字段不能交给终审", ()
   ])
     assert.throws(() => parse({ ...issue, ...q }));
 });
+
+import { archive, judge } from "../flow-final.ts";
+import type { Project } from "../core.ts";
+
+test("无疑问也需手动归档，抽查修订保留历史并与原标注隔离", () => {
+  const batch = structuredClone(b);
+  const p = {
+    frames: frames.map((f) => ({ ...f, w: 100, h: 100 })),
+    classes: ["擦伤"],
+  } as unknown as Project;
+  const prior = structuredClone(p.frames);
+  assert.throws(() => archive(batch, p));
+  for (const row of batch.rows) row.audit = { concerns: [] };
+  assert.equal(timeline(p.frames, "train", batch, [])[5].flag, "waiting");
+  const cmd = {
+    id: batch.id,
+    sequence: 1,
+    op: "judge" as const,
+    i: 0,
+    k: -1,
+    choice: "manual" as const,
+  };
+  assert.throws(() =>
+    judge(batch, p, {
+      ...cmd,
+      patch: { action: "add", index: 0, c: "擦伤", bb: [0, 0, 110, 100] },
+    }),
+  );
+  assert.equal(batch.rows[0].trail?.length ?? 0, 0);
+  judge(batch, p, { ...cmd, choice: "keep" });
+  judge(batch, p, {
+    ...cmd,
+    patch: { action: "add", index: 0, c: "擦伤", bb: [0, 0, 80, 90] },
+  });
+  assert.equal(batch.rows[0].trail?.length, 2);
+  archive(batch, p);
+  assert.equal(batch.final?.rows[0].items.length, 1);
+  assert.deepEqual(p.frames, prior);
+  assert.throws(() => judge(batch, p, { ...cmd, choice: "keep" }));
+  assert.throws(() => archive(batch, p));
+});

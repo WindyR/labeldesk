@@ -288,7 +288,155 @@ try {
   console.log(
     "PASS explicit consent, blind then compare, pause, refresh, retry failures only, no duplicate successful calls, no secret stored",
   );
-  // Next phase
+  const latest = async () => (await get(flow)).runs[0];
+  const requestFinal = async () =>
+    post(flow, {
+      op: "archive",
+      id: completed.id,
+      sequence: (await latest()).sequence,
+      confirm: true,
+    });
+  assert.equal((await requestFinal()).status, 400);
+  await p
+    .locator(".auditGrid button")
+    .filter({ hasText: "查看人工终审" })
+    .click();
+  const finalButton = (n) =>
+    p.locator(".finalDesk").getByRole("button", { name: n, exact: true });
+  const tap = async (name) => finalButton(name).tap();
+  const checkLayout = async (width, height) => {
+    await p.setViewportSize({ width, height });
+    await sleep(250);
+    const m = await p.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      const stage = q(".judgeStage .canvases"),
+        panel = q(".judgeSide");
+      return {
+        width: stage.offsetWidth,
+        height: stage.offsetHeight,
+        bottom: q(".judgeNav").getBoundingClientRect().bottom - innerHeight,
+        hidden: panel.scrollHeight - panel.clientHeight,
+        small: [
+          ...document.querySelectorAll(
+            ".judgeNav button,.judgeOps button,.judgeOps select",
+          ),
+        ]
+          .filter(
+            (b) => b.offsetHeight < 44 || b.scrollWidth > b.clientWidth + 2,
+          )
+          .map((b) => b.innerText),
+      };
+    });
+    console.log("judge", width, height, m);
+    assert.ok(
+      m.height > 195 &&
+        m.width > 390 &&
+        m.bottom <= 1 &&
+        m.hidden <= 1 &&
+        !m.small.length,
+    );
+  };
+  await finalButton("维持人工标注").waitFor();
+  for (const dims of [
+    [1024, 640],
+    [1180, 820],
+    [768, 1024],
+    [1366, 768],
+  ])
+    await checkLayout(...dims);
+  await p.screenshot({ path: ".temp/judge.png" });
+  await tap("采纳 AI 建议");
+  await tap("取消");
+  assert.equal((await latest()).sequence, completed.sequence);
+  await tap("采纳 AI 建议");
+  await tap("确认采纳");
+  await p.locator(".judgeInfo").filter({ hasText: "重复" }).waitFor();
+  await tap("维持人工标注");
+  await p.locator(".judgeInfo").filter({ hasText: "漏标" }).waitFor();
+  await p.reload();
+  await stage(4);
+  await p.locator(".judgeInfo").filter({ hasText: "漏标" }).waitFor();
+  await tap("采纳 AI 建议");
+  await tap("确认采纳");
+  await p.locator(".judgeInfo").filter({ hasText: "框位" }).waitFor();
+  await tap("手动修改");
+  await checkLayout(1024, 640);
+  await checkLayout(768, 1024);
+  await checkLayout(1366, 768);
+  await p.getByLabel("终审类别").selectOption("翘皮");
+  await tap("在图上画框");
+  const g = await p.locator(".judgeStage .canvas svg").first().boundingBox();
+  await p.mouse.move(g.x + g.width * 0.28, g.y + g.height * 0.3);
+  await p.mouse.down();
+  await p.mouse.move(g.x + g.width * 0.7, g.y + g.height * 0.65, { steps: 8 });
+  await p.mouse.up();
+  await tap("确认修改");
+  await p.locator(".judgeInfo").filter({ hasText: "误标" }).waitFor();
+  await tap("采纳 AI 建议");
+  await tap("确认采纳");
+  await finalButton("确认完成与导出").waitFor();
+  await tap("抽查无疑问图");
+  await tap("维持人工标注");
+  await p.locator(".judgeSide").filter({ hasText: "已抽查 1 组" }).waitFor();
+  await tap("确认完成与导出");
+  await click("确认完成并保存最终版本");
+  await p.locator(".downloadVersion").first().waitFor();
+  const savedVersion = await latest();
+  const final = savedVersion.final.rows;
+  assert.equal(final[0].items[0].c, "裂纹");
+  assert.equal(final[0].items[1].act, "keep");
+  assert.equal(final[1].items.length, 2);
+  assert.equal(final[1].items[1].c, "擦伤");
+  assert.equal(final[2].items[0].c, "翘皮");
+  assert.notDeepEqual(
+    final[2].items[0].bb,
+    snapshot.frames[2].state.items[0].bb,
+  );
+  assert.equal(final[3].items[0].act, "remove");
+  assert.equal(final.length, 8);
+  assert.equal((await requestFinal()).status, 409);
+  await p.screenshot({ path: ".temp/archived.png" });
+  await p.reload();
+  await p.locator(".pipeline").waitFor();
+  await p.waitForFunction(
+    () => document.querySelectorAll(".laneStep.done").length === 6,
+  );
+  await click("导出");
+  await click("查看与导出最终版本");
+  await p.locator(".downloadVersion").first().waitFor();
+  const { unzipSync } = await import("fflate");
+  for (const fmt of ["YOLO", "COCO", "LABELME", "下载完整终审记录 JSON"]) {
+    const [dl] = await Promise.all([
+      p.waitForEvent("download"),
+      p
+        .locator(".downloadVersion")
+        .getByRole("button", { name: fmt, exact: true })
+        .click(),
+    ]);
+    const bytes = readFileSync(await dl.path());
+    if (fmt.endsWith("JSON")) {
+      assert.deepEqual(JSON.parse(bytes).batch.final, savedVersion.final);
+      continue;
+    }
+    const files = unzipSync(bytes);
+    if (fmt === "YOLO")
+      assert.match(Buffer.from(files["labels/demo_001.txt"]).toString(), /^3 /);
+    if (fmt === "COCO")
+      assert.equal(
+        JSON.parse(Buffer.from(files["annotations.json"])).annotations[0]
+          .category_id,
+        4,
+      );
+    if (fmt === "LABELME")
+      assert.equal(
+        JSON.parse(Buffer.from(files["labels/demo_002.json"])).shapes.length,
+        2,
+      );
+  }
+  assert.deepEqual((await latest()).final, savedVersion.final);
+  console.log(
+    "PASS terminal review, edit/accept/remove/add, sample, resume, archive guards, verified contents of JSON + 3 ZIPs",
+  );
   assert.deepEqual((await get(path)).frames, snapshot.frames);
   assert.deepEqual(errors, []);
 } finally {

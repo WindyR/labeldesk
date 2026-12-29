@@ -78,7 +78,7 @@ const server = createServer((req, res) => {
   if (rounds) return void handleRounds(req, res, rounds[1], api, canStartRound);
   if (req.method === "GET" && path === "/edition") {
     res.setHeader("Content-Type", "application/json");
-    return res.end('{"edition":"IR742-v6.8"}');
+    return res.end('{"edition":"IR742-v6.9"}');
   }
   if (req.method === "GET" && assets.has(path)) {
     try {
@@ -145,7 +145,7 @@ server.on("error", (e) => {
   throw e;
 });
 server.listen(4195, "127.0.0.1", () =>
-  console.log("LabelDesk V6.8 http://" + host),
+  console.log("LabelDesk V6.9 http://" + host),
 );
 for (const sig of ["SIGINT", "SIGTERM"])
   process.once(sig, () => {

@@ -1,3 +1,4 @@
+import { judgeRequest, archiveRequest, judge, archive } from "./flow-final.ts";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -16,6 +17,8 @@ import { stepRequest, auditOne } from "./flow-ai.ts";
 import { members, isStale, type Batch, type Ledger } from "./flow.ts";
 
 export const command = z.discriminatedUnion("op", [
+  judgeRequest,
+  archiveRequest,
   stepRequest,
   z.object({
     op: z.literal("close"),
@@ -151,6 +154,34 @@ export async function handleFlow(
       const batch = state.runs.find((r) => r.id === cmd.id && !r.closed);
       if (!batch || batch.sequence !== cmd.sequence)
         fail("流程版本已变化，请刷新后重试");
+      if (cmd.op === "judge" || cmd.op === "archive") {
+        if (isStale(batch, p.frames, state.passes))
+          fail("项目或专项清单已更新，请先核对上游快照");
+        if (batch.final) fail("最终版本已锁定，请重新开启新的复核流程");
+        try {
+          if (cmd.op === "judge") judge(batch, p, cmd);
+          else archive(batch, p);
+        } catch (e) {
+          fail(
+            e instanceof Error && /^[\u4e00-\u9fa5]/.test(e.message)
+              ? e.message
+              : "终审操作无效",
+            400,
+          );
+        }
+        batch.sequence++;
+        save();
+        if (cmd.op === "judge") {
+          const row = batch.rows.find((t) => t.i === cmd.i)!;
+          res.end(
+            JSON.stringify({
+              v: row.judgments![cmd.k],
+              sequence: batch.sequence,
+            }),
+          );
+          return;
+        }
+      }
       if (cmd.op === "audit") {
         if (isStale(batch, p.frames, state.passes))
           fail("标注或专项清单有变化，需重新结束专项复核");

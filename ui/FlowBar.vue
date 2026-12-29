@@ -11,9 +11,19 @@ import {
   Layers,
   RefreshCw,
 } from "@lucide/vue";
-import { api, download } from "./io.ts";
+import { api, download, exportLabels } from "./io.ts";
 import { type Project, done } from "../core.ts";
-import { members, isStale, timeline, type Ledger } from "../flow.ts";
+import FlowFinal from "./FlowFinal.vue";
+import type { Verdict } from "../flow-final.ts";
+import {
+  completion,
+  metrics,
+  type Batch,
+  members,
+  isStale,
+  timeline,
+  type Ledger,
+} from "../flow.ts";
 import FlowAudit from "./FlowAudit.vue";
 import "./flow.css";
 const props = defineProps<{
@@ -21,6 +31,7 @@ const props = defineProps<{
   split: string;
   round?: string;
   disabled: boolean;
+  touch: boolean;
 }>();
 const emit = defineEmits<{
   scope: [value: string];
@@ -99,7 +110,8 @@ function open(k: number) {
   void refresh();
 }
 function close() {
-  if (!busy.value) dialog.value?.close();
+  if (!busy.value && (!dirty.value || confirm("放弃本次尚未确认的终审修改？")))
+    dialog.value?.close();
 }
 async function update(data: unknown) {
   busy.value = true;
@@ -161,7 +173,60 @@ function blocks(split: string) {
     ledger.value.runs.some((b) => !b.closed && (!split || split === b.scope))
   );
 }
-defineExpose({ blocks, refresh });
+const dirty = ref(false);
+const result = computed(() => batch.value && completion(batch.value));
+const archivedRuns = computed(() => runs.value.filter((r) => !!r.final));
+function recordVerdict(i: number, k: number, v: Verdict, seq: number) {
+  const b = batch.value!,
+    row = b.rows.find((t) => t.i === i)!;
+  b.sequence = seq;
+  (row.judgments ??= {})[k] = v;
+  (row.trail ??= []).push({ k, ...v });
+}
+async function complete() {
+  const b = batch.value;
+  if (
+    !b ||
+    b.final ||
+    !confirm(
+      "保存 " +
+        scopeName.value +
+        " 的只读最终版本？后续修订需重新开启复核流程。",
+    )
+  )
+    return;
+  await update({
+    op: "archive",
+    id: b.id,
+    sequence: b.sequence,
+    confirm: true,
+  });
+}
+function exportVersion(b: Batch, fmt: string) {
+  if (!b.final) return;
+  const name =
+    props.project.name + "-" + (b.scope || "all") + "-" + b.id.slice(0, 8);
+  if (fmt === "json") {
+    download(name + ".json", {
+      schema: "LabelDesk/final-1",
+      project: props.project.id,
+      name,
+      classes: props.project.classes,
+      views: props.project.views,
+      batch: b,
+    });
+    return;
+  }
+  const frames = b.final.rows.map((row) => {
+    const f = props.project.frames[row.i];
+    return {
+      ...f,
+      state: { ...f.state, items: row.items, whole: true, draft: null },
+    };
+  });
+  exportLabels({ ...props.project, name, frames }, fmt);
+}
+defineExpose({ blocks, refresh, open });
 </script>
 <template>
   <div class="pipeline" aria-label="标注流水线">
@@ -204,11 +269,23 @@ defineExpose({ blocks, refresh });
     </button>
   </div>
   <dialog
-    @close="tab = 0"
+    :class="{
+      wideFinal:
+        tab === 4 &&
+        batch &&
+        !stale &&
+        !metrics(batch).left &&
+        !round &&
+        !loading,
+    }"
+    @close="
+      tab = 0;
+      dirty = false;
+    "
     ref="dialog"
     class="flowDialog"
     @keydown.stop
-    @cancel="busy && $event.preventDefault()"
+    @cancel.prevent="close"
     @click.self="close"
   >
     <div class="flowHeading">
@@ -219,7 +296,7 @@ defineExpose({ blocks, refresh });
         class="icon"
         title="刷新流程"
         @click="refresh"
-        :disabled="busy || loading"
+        :disabled="busy || loading || dirty"
       >
         <RefreshCw /></button
       ><button class="icon" title="关闭流程" @click="close" :disabled="busy">
@@ -326,7 +403,108 @@ defineExpose({ blocks, refresh });
           @next="tab = 4"
         />
       </template>
-      <template v-else><p>人工终审及版本归档将在 V6.9 开放。</p></template>
+      <template v-else-if="tab === 4">
+        <p v-if="round">请先退出专项复核。</p>
+        <p v-else-if="stale" class="flowWarning">
+          上游结果已变化，请重新进行专项复核。旧的最终版本仍可下载。
+        </p>
+        <p v-else-if="!batch || metrics(batch).left">
+          AI 全面复核完成后，才可终审。失败项需要先重试。
+        </p>
+        <FlowFinal
+          v-else
+          :key="batch.id"
+          :batch="batch"
+          :project="project"
+          :touch="touch"
+          @busy="busy = $event"
+          @dirty="dirty = $event"
+          @finish="tab = 5"
+          @saved="recordVerdict"
+        />
+      </template>
+      <template v-else>
+        <template v-if="batch && !stale && !metrics(batch).left && result">
+          <h3>
+            {{
+              batch.final
+                ? "最终版本已保存"
+                : result.remaining
+                  ? "仍有疑问待处理"
+                  : "可以确认最终版本"
+            }}
+          </h3>
+          <div class="archiveStats">
+            <span
+              >本轮图组<b>{{ batch.rows.length }}</b></span
+            >
+            <span
+              >已终审疑问<b
+                >{{ result.done }} / {{ metrics(batch).issues }}</b
+              ></span
+            >
+            <span
+              >已抽查图组<b>{{ result.sampled }}</b></span
+            >
+            <span
+              >维持人工<b>{{ result.kept }}</b></span
+            >
+            <span
+              >采纳建议<b>{{ result.accepted }}</b></span
+            >
+            <span
+              >手动修改<b>{{ result.manual }}</b></span
+            >
+          </div>
+          <p v-if="!batch.final">
+            仅发布到本机版本记录，原人工标注和各轮决定均保留。无疑问图组可选抽查。
+          </p>
+          <button v-if="!round" @click="tab = 4" :disabled="busy">
+            {{ batch.final ? "回看终审" : "查看疑问与抽查" }}
+          </button>
+          <button
+            v-if="!batch.final && !round"
+            class="primary"
+            @click="complete"
+            :disabled="busy || result.remaining > 0"
+          >
+            确认完成并保存最终版本
+          </button>
+        </template>
+        <p v-else-if="!archivedRuns.length">
+          本范围尚未完成全流程，请先完成上游阶段。
+        </p>
+        <p v-else>以下是已保存的历史版本，和当前工作进度分开保管。</p>
+        <div class="downloadVersion" v-for="b in archivedRuns" :key="b.id">
+          <strong
+            >{{ new Date(b.final!.at).toLocaleString() }} ·
+            {{ b.id.slice(0, 8) }}</strong
+          >
+          <p>
+            {{ scopeName }} · {{ b.final!.rows.length }} 组 ·
+            {{
+              b.final!.rows.reduce(
+                (n, row) =>
+                  n + row.items.filter((item) => item.act !== "remove").length,
+                0,
+              )
+            }}
+            个有效框
+          </p>
+          <div>
+            <button
+              v-for="fmt in ['labelme', 'yolo', 'coco']"
+              :key="fmt"
+              @click="exportVersion(b, fmt)"
+            >
+              {{ fmt.toUpperCase() }}
+            </button>
+          </div>
+          <button @click="exportVersion(b, 'json')">
+            下载完整终审记录 JSON
+          </button>
+        </div>
+      </template>
     </div>
   </dialog>
 </template>

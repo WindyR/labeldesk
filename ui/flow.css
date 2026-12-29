@@ -299,3 +299,207 @@
 .auditGrid .duo {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+.flowDialog.wideFinal {
+  width: min(1740px, 98vw);
+  max-width: none;
+  max-height: 97dvh;
+  height: 96dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.flowDialog.wideFinal:not([open]) {
+  display: none;
+}
+.wideFinal .flowBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  background: #f3f6fb;
+}
+.finalDesk {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(344px, 30vw, 490px);
+  width: 100%;
+  height: 100%;
+}
+.judgeStage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 10px 12px;
+}
+.judgeTitle,
+.judgeNav,
+.lastVerdict {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.judgeTitle {
+  padding-block: 6px;
+  min-height: 52px;
+  white-space: nowrap;
+}
+.judgeTitle strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.judgeTitle button,
+.judgeTitle small {
+  flex: none;
+}
+.judgeTitle button {
+  color: #194dbd;
+}
+.judgeSide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  background: white;
+  border-left: 1px solid var(--line);
+  padding: 16px;
+}
+.judgeText {
+  min-height: 120px;
+  flex: 1;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.judgeText p {
+  font-size: 17px;
+  line-height: 1.65;
+  margin: 8px 0;
+}
+.judgeInfo h3 {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.judgeInfo h3 span {
+  color: #9c5400;
+  background: #fff2d9;
+  border-radius: 6px;
+  padding: 6px;
+  font-size: 14px;
+}
+.judgeInfo b {
+  color: #1c4db8;
+  font-size: 17px;
+}
+.lastVerdict {
+  color: #00725f;
+}
+.judgeOps,
+.judgeEdit,
+.archiveStats,
+.downloadVersion {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.judgeEdit {
+  grid-template-columns: 1fr 1fr;
+}
+.judgeEdit select {
+  min-width: 0;
+  width: 100%;
+}
+.judgeOps button,
+.judgeNav button,
+.judgeEdit select {
+  min-height: 48px;
+  height: clamp(48px, 5.8vh, 74px);
+  font-size: clamp(16px, 1.85vh, 23px);
+  font-weight: 600;
+  max-width: 100%;
+}
+.judgeOps .greenBtn {
+  background: #e5f9f0;
+  border-color: #81dbb8;
+  color: #026a50;
+}
+.judgeNav {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.judgeNav button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 15px;
+}
+.archiveStats,
+.downloadVersion > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.archiveStats span {
+  display: grid;
+  gap: 5px;
+  background: #f1f6fc;
+  color: #526784;
+  font-size: 14px;
+  padding: 12px;
+  border-radius: 8px;
+}
+.archiveStats b {
+  font-size: 22px;
+  color: #1e4376;
+}
+.downloadVersion {
+  border-top: 1px solid #d8e1f0;
+  padding-block: 10px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .finalDesk {
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .judgeSide {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    max-height: 44dvh;
+    padding: 12px;
+    gap: 10px 16px;
+  }
+  .judgeText {
+    grid-row: 1/3;
+  }
+  .judgeOps,
+  .judgeNav {
+    grid-column: 2;
+  }
+}
+@media (max-height: 710px) {
+  .judgeSide {
+    padding: 11px;
+    gap: 7px;
+  }
+  .judgeOps,
+  .judgeNav {
+    gap: 6px;
+  }
+  .judgeText p {
+    font-size: 16px;
+  }
+  .wideFinal .flowHeading {
+    padding-block: 4px;
+  }
+}

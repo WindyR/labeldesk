@@ -1,9 +1,12 @@
+import type { Verdict } from "./flow-final.ts";
 import { done, type AI, type Rect, type Frame, type Decision } from "./core.ts";
 export type FrozenRow = {
   i: number;
   rev: number;
   items: Decision[];
   audit?: AuditResult;
+  judgments?: Record<number, Verdict>;
+  trail?: (Verdict & { k: number })[];
 };
 export type Batch = {
   id: string;
@@ -14,6 +17,10 @@ export type Batch = {
   sequence: number;
   closed?: string;
   config?: ModelSpec;
+  final?: {
+    at: string;
+    rows: { i: number; name: string; items: Decision[] }[];
+  };
 };
 export type PassInfo = {
   id: string;
@@ -111,12 +118,19 @@ export function timeline(
       note: m.failed ? m.failed + " 失败" : m.ok + "/" + m.total,
       flag: m.left === 0 ? "done" : m.failed ? "error" : "waiting",
     };
-    if (!m.left)
+    if (!m.left) {
+      const stats = completion(b);
       steps[4] = {
         label: "人工终审",
-        note: m.issues + " 条疑问",
-        flag: "waiting",
+        note: m.issues ? stats.done + "/" + m.issues : "无疑问",
+        flag: b.final || !stats.remaining ? "done" : "active",
       };
+      steps[5] = {
+        label: "完成",
+        note: b.final ? "已归档" : stats.remaining ? "未归档" : "待确认",
+        flag: b.final ? "done" : stats.remaining ? "pending" : "waiting",
+      };
+    }
   }
   return steps;
 }
@@ -159,4 +173,28 @@ export function metrics(b: Batch) {
       0,
     ),
   };
+}
+
+export function completion(batch: Batch) {
+  let done = 0,
+    remaining = 0,
+    sampled = 0,
+    accepted = 0,
+    kept = 0,
+    manual = 0;
+  for (const row of batch.rows) {
+    if (row.judgments?.[-1]) sampled++;
+    row.audit?.concerns?.forEach((q, k) => {
+      const result = row.judgments?.[k];
+      if (!result) {
+        remaining++;
+        return;
+      }
+      done++;
+      if (result.choice === "accept") accepted++;
+      else if (result.choice === "keep") kept++;
+      else manual++;
+    });
+  }
+  return { done, remaining, sampled, accepted, kept, manual };
 }

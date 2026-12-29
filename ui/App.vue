@@ -74,7 +74,7 @@ const touch = ref(
   location.hash === "#touch" || matchMedia("(any-pointer: coarse)").matches,
 );
 const queueOpen = ref(false);
-const layoutKey = "cxr-v68-touch";
+const layoutKey = "cxr-v69-touch";
 try {
   const pref = localStorage.getItem(layoutKey);
   if (pref !== null && location.hash !== "#touch")
@@ -396,7 +396,7 @@ const phaseLabel = {
   complete: "审核完成",
 };
 const options = ref({ full: true, hide: false, skip: true });
-const optionKey = "cxr-v68-review";
+const optionKey = "cxr-v69-review";
 try {
   const values = JSON.parse(localStorage.getItem(optionKey) || "{}");
   for (const k of Object.keys(options.value) as (keyof typeof options.value)[])
@@ -1424,7 +1424,7 @@ window.addEventListener("keydown", (e) => {
     </button>
     <div class="brand row">
       <span class="logo"><ScanLine /></span>CXR <b>LabelDesk</b
-      ><small class="edition">6.8</small>
+      ><small class="edition">6.9</small>
     </div>
     <template v-if="p">
       <div class="switch row" v-if="!round">
@@ -1750,11 +1750,12 @@ window.addEventListener("keydown", (e) => {
       <FlowBar
         v-if="flowEnabled"
         ref="flowBar"
+        :touch="touch"
         :key="p.id"
         :project="p"
         :disabled="!!scratch || shield || editing || !!pending || !!saveError"
         :round="round?.id"
-        :split="round ? f.split : c.split"
+        :split="round ? f.split : c.split || f.split"
         @scope="
           (v) => {
             c.split = v;
@@ -2742,7 +2743,22 @@ window.addEventListener("keydown", (e) => {
             data 目录。可用原图和 JSON 新建项目。</small
           >
           <hr />
-          <strong>导出人工确认的标注</strong>
+          <template v-if="flowEnabled"
+            ><strong>流水线最终版本</strong
+            ><button
+              class="primary"
+              @click="
+                modal = '';
+                nextTick(() => flowBar?.open(5));
+              "
+            >
+              查看与导出最终版本</button
+            ><small>按流程栏所选范围查看，包含人工终审修订。</small>
+            <hr
+          /></template>
+          <strong
+            >导出人工审核工作稿{{ flowEnabled ? "（不含终审）" : "" }}</strong
+          >
           <p>
             需逐图确认并解决全部存疑框。导出文件仅含标注，按首通道图名匹配，原数据保持不变。
           </p>
